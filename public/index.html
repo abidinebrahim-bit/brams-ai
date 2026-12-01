@@ -1,1 +1,151 @@
 <!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brams AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --fond:#F4F7F4; --carte:#FFFFFF; --encre:#14231C; --doux:#5B6B62;
+  --vert:#0B5D3F; --vert-fonce:#073B28; --or:#E9B520; --ligne:#D9E2DB;
+  --titre:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
+  --texte:'Source Sans 3','Segoe UI',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{--fond:#0D1612; --carte:#16241D; --encre:#EAF1EC; --doux:#9CB0A4; --ligne:#27392F; --vert:#1B8A5F; --vert-fonce:#0D1612;}
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--fond);color:var(--encre);font:17px/1.55 var(--texte);display:flex;flex-direction:column;
+  padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--ligne)}
+.etoile{width:34px;height:34px;flex:none}
+h1{font:700 22px/1 var(--titre);margin:0;letter-spacing:.01em}
+header p{margin:0;color:var(--doux);font-size:14px}
+main{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px;max-width:720px;width:100%;margin:0 auto}
+.accueil{margin:auto 0;text-align:center}
+.accueil .etoile{width:64px;height:64px;margin-bottom:10px}
+.accueil h2{font:700 28px/1.15 var(--titre);margin:0 0 6px}
+.accueil p{margin:0 0 18px;color:var(--doux)}
+.suggestions{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.suggestions button{background:var(--carte);color:var(--encre);border:1px solid var(--ligne);border-radius:12px;
+  padding:12px 14px;font:inherit;text-align:left;cursor:pointer}
+.suggestions button:hover{border-color:var(--vert)}
+.msg{max-width:86%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.moi{align-self:flex-end;background:var(--vert);color:#fff;border-bottom-right-radius:4px}
+.msg.najma{align-self:flex-start;background:var(--carte);border:1px solid var(--ligne);border-bottom-left-radius:4px}
+.msg.erreur{align-self:flex-start;color:#B3261E;border:1px solid #B3261E;background:transparent}
+.attente{align-self:flex-start;display:flex;align-items:center;gap:8px;color:var(--doux)}
+.attente .etoile{width:22px;height:22px;animation:tourne 1.6s linear infinite}
+@keyframes tourne{to{transform:rotate(360deg)}}
+form{display:flex;gap:8px;padding:12px 18px 16px;max-width:720px;width:100%;margin:0 auto}
+textarea{flex:1;resize:none;border:1px solid var(--ligne);border-radius:14px;padding:12px 14px;font:inherit;
+  background:var(--carte);color:var(--encre);max-height:140px}
+textarea:focus,button:focus-visible{outline:2px solid var(--or);outline-offset:1px}
+#envoyer{border:0;border-radius:14px;background:var(--or);color:#2A2000;font:600 16px var(--texte);padding:0 18px;cursor:pointer}
+#envoyer:disabled{opacity:.5;cursor:default}
+@media (prefers-reduced-motion:reduce){.attente .etoile{animation:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="star" viewBox="0 0 100 100">
+    <path d="M62 14a38 38 0 1 0 0 72 30 30 0 1 1 0-72z" fill="#E9B520"/>
+    <path d="M70 34l4.4 9.6 10.4 1.2-7.7 7.1 2.1 10.3L70 56.8 60.8 62.2l2.1-10.3-7.700-7.100 10.400-1.200z" fill="#E9B520"/>
+  </symbol>
+</svg>
+
+<header>
+  <svg class="etoile" aria-hidden="true"><use href="#star"/></svg>
+  <div><h1>Brams AI</h1><p>Ton assistant en français</p></div>
+</header>
+
+<main id="fil" aria-live="polite">
+  <section class="accueil" id="accueil">
+    <svg class="etoile" aria-hidden="true"><use href="#star"/></svg>
+    <h2>Pose ta question</h2>
+    <p>Choisis une idée ou écris la tienne.</p>
+    <div class="suggestions">
+      <button type="button">Aide-moi à rédiger une lettre de motivation</button>
+      <button type="button">Explique-moi comment ouvrir une petite entreprise en Mauritanie</button>
+      <button type="button">Résume ce texte en 5 points</button>
+      <button type="button">Donne-moi un plan de révision pour une semaine</button>
+    </div>
+  </section>
+</main>
+
+<form id="form">
+  <textarea id="saisie" rows="1" placeholder="Écris ton message" aria-label="Ton message"></textarea>
+  <button id="envoyer" type="submit">Envoyer</button>
+</form>
+
+<script>
+const fil = document.getElementById('fil');
+const form = document.getElementById('form');
+const saisie = document.getElementById('saisie');
+const bouton = document.getElementById('envoyer');
+const historique = [];
+let enCours = false;
+
+function ajouter(classe, texte) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + classe;
+  d.textContent = texte;
+  fil.appendChild(d);
+  fil.scrollTop = fil.scrollHeight;
+  return d;
+}
+
+async function envoyer(texte) {
+  texte = texte.trim();
+  if (!texte || enCours) return;
+  enCours = true; bouton.disabled = true;
+  const accueil = document.getElementById('accueil');
+  if (accueil) accueil.remove();
+
+  ajouter('moi', texte);
+  historique.push({ role: 'user', content: texte });
+  saisie.value = ''; saisie.style.height = 'auto';
+
+  const attente = document.createElement('div');
+  attente.className = 'attente';
+  attente.innerHTML = '<svg class="etoile" aria-hidden="true"><use href="#star"/></svg><span>Brams AI réfléchit</span>';
+  fil.appendChild(attente);
+  fil.scrollTop = fil.scrollHeight;
+
+  try {
+    const r = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: historique })
+    });
+    const data = await r.json();
+    attente.remove();
+    if (!r.ok) throw new Error(data.error || 'Erreur inconnue.');
+    historique.push({ role: 'assistant', content: data.reply });
+    ajouter('najma', data.reply);
+  } catch (e) {
+    attente.remove();
+    historique.pop();
+    ajouter('erreur', 'Le message n’a pas été envoyé. ' + e.message + ' Réessaie dans un instant.');
+  } finally {
+    enCours = false; bouton.disabled = false; saisie.focus();
+  }
+}
+
+form.addEventListener('submit', e => { e.preventDefault(); envoyer(saisie.value); });
+saisie.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); envoyer(saisie.value); }
+});
+saisie.addEventListener('input', () => {
+  saisie.style.height = 'auto';
+  saisie.style.height = Math.min(saisie.scrollHeight, 140) + 'px';
+});
+document.querySelectorAll('.suggestions button').forEach(b =>
+  b.addEventListener('click', () => envoyer(b.textContent)));
+</script>
+</body>
+</html>
