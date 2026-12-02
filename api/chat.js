@@ -7,7 +7,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Méthode non autorisée.' });
   }
-  if (!process.env.ANTHROPIC_API_KEY) {
+  if (!process.env.OPENAI_API_KEY) {
     return res.status(500).json({ error: 'Clé API manquante côté serveur.' });
   }
 
@@ -22,25 +22,23 @@ export default async function handler(req, res) {
   }
 
   try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
+    const r = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'x-api-key': process.env.ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
+        authorization: 'Bearer ' + process.env.OPENAI_API_KEY,
       },
       body: JSON.stringify({
-        model: process.env.MODEL || 'claude-sonnet-5-5',
-        max_tokens: 1000,
-        system: SYSTEM,
-        messages,
+        model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+        messages: [{ role: 'system', content: SYSTEM }, ...messages],
       }),
     });
     const data = await r.json();
     if (!r.ok) {
-      return res.status(502).json({ error: 'Le moteur IA a refusé la demande.' });
+      const detail = data && data.error && data.error.message ? ' (' + data.error.message + ')' : '';
+      return res.status(502).json({ error: 'Le moteur IA a refusé la demande.' + detail });
     }
-    const reply = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+    const reply = data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : '';
     return res.status(200).json({ reply });
   } catch (e) {
     return res.status(502).json({ error: 'Connexion au moteur IA impossible.' });
